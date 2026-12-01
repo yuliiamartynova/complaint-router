@@ -1,0 +1,138 @@
+<mxfile host="app.diagrams.net" pages="3">
+  <diagram id="context" name="1 System context">
+    <mxGraphModel dx="1132" dy="556" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1300" pageHeight="800" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="cfpb" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#F2F2F2;" value="CFPB narratives archive" vertex="1">
+          <mxGeometry height="60" width="200" x="40" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#F2F2F2;" value="label-feeder" vertex="1">
+          <mxGeometry height="60" width="200" x="40" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="sys" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#0B3D91;fontColor=#FFFFFF;strokeColor=#0B3D91;fontSize=14;" value="&lt;b&gt;Complaint Router&lt;/b&gt;&lt;br&gt;ingests, trains, serves, monitors" vertex="1">
+          <mxGeometry height="360" width="260" x="440" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="intake" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#F2F2F2;" value="Intake system" vertex="1">
+          <mxGeometry height="60" width="200" x="950" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="analyst" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#F2F2F2;" value="Triage analysts" vertex="1">
+          <mxGeometry height="60" width="200" x="1000" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="owner" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#F2F2F2;" value="ML owner" vertex="1">
+          <mxGeometry height="60" width="200" x="900" y="360" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="cfpb" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;" target="sys" value="raw complaints, щомісяця">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="lbl" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;" target="sys" value="labels через 15 днів">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="intake" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.3;entryX=1;entryY=0.08;" target="sys" value="нова скарга">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="sys" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.2;entryX=0;entryY=0.8;" target="intake" value="queue і confidence">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="sys" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.42;entryX=0;entryY=0.3;" target="analyst" value="скарги з низьким confidence">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="analyst" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.8;entryX=1;entryY=0.58;" target="sys" value="overrides">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="sys" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.92;entryX=0;entryY=0.5;" target="owner" value="alerts">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="dataflow" name="2 Data flow">
+    <mxGraphModel dx="1256" dy="617" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1460" pageHeight="800" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="ing" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#FFFFFF;align=center;" value="&lt;b&gt;1 Data ingestion&lt;/b&gt;&lt;br&gt;ingest_month, Airflow&lt;br&gt;місячний файл у MinIO" vertex="1">
+          <mxGeometry height="80" width="200" x="40" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="vp" parent="1" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#FFF2CC;strokeColor=#B85450;strokeWidth=2;fontFamily=Arial;fontSize=11;fontStyle=1;" value="Version point&lt;br&gt;DVC" vertex="1">
+          <mxGeometry height="80" width="80" x="290" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="pre" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#FFFFFF;align=center;" value="&lt;b&gt;2 Preprocessing&lt;/b&gt;&lt;br&gt;clean_month, Airflow&lt;br&gt;mapping продуктів у черги,&lt;br&gt;видалення персональних даних&lt;br&gt;і дублікатів" vertex="1">
+          <mxGeometry height="100" width="220" x="420" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="qg" parent="1" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#FFF2CC;strokeColor=#B85450;strokeWidth=2;fontFamily=Arial;fontSize=11;fontStyle=1;" value="Quality gate" vertex="1">
+          <mxGeometry height="80" width="80" x="690" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="data" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=10;fillColor=#E1F0FF;strokeColor=#333333;fontFamily=Arial;fontSize=12;" value="clean data в MinIO" vertex="1">
+          <mxGeometry height="80" width="180" x="820" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="fs" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;dashed=1;fillColor=#FFFFFF;fontColor=#666666;" value="&lt;b&gt;3 Feature store&lt;/b&gt;&lt;br&gt;not needed:&lt;br&gt;features рахуються з тексту&lt;br&gt;всередині model pipeline" vertex="1">
+          <mxGeometry height="100" width="210" x="1050" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="trn" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#FFFFFF;align=center;" value="&lt;b&gt;4 Training pipeline&lt;/b&gt;&lt;br&gt;train, Airflow&lt;br&gt;keyword-rules і tfidf-logreg,&lt;br&gt;time-based split, threshold" vertex="1">
+          <mxGeometry height="100" width="220" x="40" y="330" as="geometry" />
+        </mxCell>
+        <mxCell id="reg" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#FFFFFF;align=center;" value="&lt;b&gt;5 Registry and deployment&lt;/b&gt;&lt;br&gt;MLflow model registry&lt;br&gt;challenger і champion" vertex="1">
+          <mxGeometry height="80" width="220" x="420" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="rt" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#0B3D91;fontColor=#FFFFFF;strokeColor=#0B3D91;" value="&lt;b&gt;6 Inference&lt;/b&gt;&lt;br&gt;router-api, real-time" vertex="1">
+          <mxGeometry height="80" width="220" x="800" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="intake" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#F2F2F2;" value="Intake system" vertex="1">
+          <mxGeometry height="80" width="180" x="1260" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="mon" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#FFFFFF;align=center;" value="&lt;b&gt;7 Monitoring and retraining&lt;/b&gt;&lt;br&gt;prediction log у PostgreSQL,&lt;br&gt;Evidently, Prometheus, Grafana,&lt;br&gt;alert для ML owner" vertex="1">
+          <mxGeometry height="100" width="380" x="420" y="520" as="geometry" />
+        </mxCell>
+        <mxCell id="lf" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;fontFamily=Arial;fontSize=12;verticalAlign=middle;fillColor=#F2F2F2;" value="label-feeder" vertex="1">
+          <mxGeometry height="60" width="180" x="1260" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="d1" edge="1" parent="1" source="ing" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;" target="vp" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d2" edge="1" parent="1" source="vp" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;" target="pre" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d3" edge="1" parent="1" source="pre" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;" target="qg" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d4" edge="1" parent="1" source="qg" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;" target="data" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d5" edge="1" parent="1" source="data" style="html=1;dashed=1;endArrow=none;strokeColor=#666666;" target="fs" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d6" edge="1" parent="1" source="data" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;strokeWidth=3;strokeColor=#0B3D91;fontStyle=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="trn" value="training path">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="910" y="280" />
+              <mxPoint x="150" y="280" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d7" edge="1" parent="1" source="intake" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;strokeWidth=3;strokeColor=#0B3D91;fontStyle=1;exitX=0;exitY=0.3;entryX=1;entryY=0.3;" target="rt" value="serving path: текст у request">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d8" edge="1" parent="1" source="rt" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.75;entryX=0;entryY=0.75;" target="intake" value="queue">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d9" edge="1" parent="1" source="trn" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;" target="reg" value="register">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d10" edge="1" parent="1" source="reg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;" target="rt" value="load champion">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d11" edge="1" parent="1" source="rt" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.9;entryY=0;" target="mon" value="predictions, latency">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d12" edge="1" parent="1" source="lf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;" target="mon" value="labels">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d13" edge="1" parent="1" source="mon" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" target="trn" value="trigger retraining">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="deployment" name="3 Deployment"><mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1240" pageHeight="720" math="0" shadow="0"><root><mxCell id="0" /><mxCell id="1" parent="0" /><mxCell id="laptop" value="Laptop: Docker Compose, Minikube" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FAFAFA;strokeColor=#333333;verticalAlign=top;align=center;fontFamily=Arial;fontSize=14;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="20" y="20" width="1180" height="660" as="geometry" /></mxCell><mxCell id="minio" value="&lt;b style=&quot;font-size:13px&quot;&gt;MinIO&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#666666;font-size:10px&quot;&gt;S3 / Cloud Storage / Blob Storage&lt;/span&gt;&lt;br&gt;&lt;br&gt;raw і clean дані, DVC remote,&lt;br&gt;файли моделей (artifacts)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1F0FF;strokeColor=#333333;fontFamily=Arial;fontSize=11;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1"><mxGeometry x="40" y="80" width="320" height="120" as="geometry" /></mxCell><mxCell id="mlf" value="&lt;b style=&quot;font-size:13px&quot;&gt;MLflow&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#666666;font-size:10px&quot;&gt;SageMaker MLflow / Vertex AI / Azure ML&lt;/span&gt;&lt;br&gt;&lt;br&gt;experiment tracking і model registry&lt;br&gt;aliases: challenger, champion" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1F0FF;strokeColor=#333333;fontFamily=Arial;fontSize=11;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1"><mxGeometry x="440" y="80" width="320" height="120" as="geometry" /></mxCell><mxCell id="pg" value="&lt;b style=&quot;font-size:13px&quot;&gt;PostgreSQL&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#666666;font-size:10px&quot;&gt;RDS / Cloud SQL / Azure Database for PostgreSQL&lt;/span&gt;&lt;br&gt;&lt;br&gt;metadata Airflow і MLflow,&lt;br&gt;prediction_log, labels" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1F0FF;strokeColor=#333333;fontFamily=Arial;fontSize=11;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1"><mxGeometry x="840" y="80" width="320" height="120" as="geometry" /></mxCell><mxCell id="af" value="&lt;b style=&quot;font-size:13px&quot;&gt;Airflow&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#666666;font-size:10px&quot;&gt;MWAA / Cloud Composer / Data Factory&lt;/span&gt;&lt;br&gt;&lt;br&gt;ingest → clean → quality gate → train,&lt;br&gt;label-feeder" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1F0FF;strokeColor=#333333;fontFamily=Arial;fontSize=11;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1"><mxGeometry x="40" y="300" width="320" height="120" as="geometry" /></mxCell><mxCell id="api" value="&lt;b style=&quot;font-size:13px&quot;&gt;router-api&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#CCCCCC;font-size:10px&quot;&gt;EKS / GKE / AKS&lt;/span&gt;&lt;br&gt;&lt;br&gt;FastAPI: /route, /feedback, /health, /metrics&lt;br&gt;модель champion з MLflow" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1F0FF;strokeColor=#333333;fontFamily=Arial;fontSize=11;align=center;verticalAlign=middle;spacing=6;fillColor=#0B3D91;strokeColor=#0B3D91;fontColor=#FFFFFF;" vertex="1" parent="1"><mxGeometry x="440" y="300" width="320" height="120" as="geometry" /></mxCell><mxCell id="obs" value="&lt;b style=&quot;font-size:13px&quot;&gt;Evidently, Prometheus, Grafana&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#666666;font-size:10px&quot;&gt;CloudWatch / Cloud Monitoring / Azure Monitor&lt;/span&gt;&lt;br&gt;&lt;br&gt;latency, errors, drift,&lt;br&gt;dashboards і alerts" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1F0FF;strokeColor=#333333;fontFamily=Arial;fontSize=11;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1"><mxGeometry x="840" y="300" width="320" height="120" as="geometry" /></mxCell><mxCell id="cr" value="&lt;b style=&quot;font-size:13px&quot;&gt;Container registry&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#666666;font-size:10px&quot;&gt;ECR / Artifact Registry / ACR&lt;/span&gt;&lt;br&gt;&lt;br&gt;image router-api з тегом git commit" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1F0FF;strokeColor=#333333;fontFamily=Arial;fontSize=11;align=center;verticalAlign=middle;spacing=6;" vertex="1" parent="1"><mxGeometry x="440" y="520" width="320" height="120" as="geometry" /></mxCell><mxCell id="lineage" value="&lt;b&gt;Lineage&lt;/b&gt;&lt;br&gt;&lt;br&gt;кожна версія моделі в MLflow має&lt;br&gt;data_version (DVC) і git_commit" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1F0FF;strokeColor=#333333;fontFamily=Arial;fontSize=11;align=center;verticalAlign=middle;spacing=6;fillColor=#FFF2CC;strokeColor=#B85450;dashed=1;" vertex="1" parent="1"><mxGeometry x="40" y="520" width="320" height="120" as="geometry" /></mxCell><mxCell id="x1" value="дані" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="af" target="minio"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="x2" value="register challenger" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.9;exitY=0;exitDx=0;exitDy=0;entryX=0.1;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="af" target="mlf"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="x3" value="metadata, labels" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0;exitDx=0;exitDy=0;entryX=0.05;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="af" target="pg"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="x4" value="artifacts" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="mlf" target="minio"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="x5" value="metadata" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="mlf" target="pg"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="x6" value="load champion" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="api" target="mlf"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="x7" value="prediction_log" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.9;exitY=0;exitDx=0;exitDy=0;entryX=0.3;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="api" target="pg"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="x8" value="read logs" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.7;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="obs" target="pg"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="x9" value="/metrics" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="obs" target="api"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="x10" value="image" style="rounded=0;html=1;endArrow=block;endFill=1;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="cr" target="api"><mxGeometry relative="1" as="geometry" /></mxCell></root></mxGraphModel></diagram>
+</mxfile>
