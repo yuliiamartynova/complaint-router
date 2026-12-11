@@ -327,18 +327,18 @@ Alerts надходять з Grafana до ML owner (мене) на e-mail або
 
 ### 7.2 Experiment results
 
-З MLflow tracking server, experiment `complaint-router`. Обидва runs: `data_version = 13b5062c6f921975f073ea479134acdb.dir`, `git_commit = 61fd0edad2967865eaf88e69b1cdb1f4850b0952`, `feature_version = v1`.
+З MLflow tracking server, experiment `complaint-router`. Обидва runs: `data_version = 13b5062c6f921975f073ea479134acdb.dir`, `git_commit = 4835b5573fa6489f69af9e940cebcfc842fadab1`, `feature_version = v1`.
 
 Дані: 57 000 рядків у feature table, 1 516 точних дублікатів тексту прибрано до split. Train 2025-01 … 2025-12: 34 688 рядків; validation 2026-01 … 2026-03: 8 903; test 2026-04 … 2026-07: 11 893.
 
 | Run | Run ID | Validation macro-F1 | Test macro-F1 | Test accuracy |
 |---|---|---|---|---|
-| `keyword-rules` | `02fa25a6e0d94b16bc5ac22e52632e08` | 0.471 | 0.477 | 0.442 |
-| `tfidf-logreg` | `8f5b211f62e8459f88ec13c5ac02df96` | 0.732 | 0.743 | 0.772 |
+| `keyword-rules` | `5809c28cb7ce46fa940d61f85217a304` | 0.471 | 0.477 | 0.442 |
+| `tfidf-logreg` | `392056fd997346efa428f147789b1940` | 0.732 | 0.743 | 0.772 |
 
-`tfidf-logreg`: unigrams і bigrams, `min_df=3`, `max_features=100000`, `C=5.0`, `class_weight="balanced"`, seed 42. Модель обходить rule на 0.266 macro-F1 на test, тобто умова «baseline + 0.15» з розділу 3 виконана. Run `tfidf-logreg` зареєстрований як `complaint-router` v1 з alias `champion`.
+`tfidf-logreg`: unigrams і bigrams, `min_df=3`, `max_features=100000`, `C=5.0`, `class_weight="balanced"`, seed 42. Модель обходить rule на 0.266 macro-F1 на test, тобто умова «baseline + 0.15» з розділу 3 виконана. Run `tfidf-logreg` зареєстрований як `complaint-router` v2 з alias `champion`.
 
-Reproduce: `python -m complaint_router.reproduce` дав run `e390f35fd5434474ae20d8e791c8b1fe` з test macro-F1 0.742464 проти зареєстрованих 0.742464 (tolerance 0.005).
+Reproduce: `python -m complaint_router.reproduce` дав run `e02deaccb56f44b9899081d8a1e3e0d6` з test macro-F1 0.742464 проти зареєстрованих 0.742464 (tolerance 0.005).
 
 Не виміряно в Lab 2: automation rate (business metric з розділу 3) і p95 latency; обидва потребують `router-api` і threshold, це Lab 4.
 

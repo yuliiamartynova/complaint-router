@@ -126,15 +126,15 @@ make train       # uv run python -m complaint_router.train --register
 
 [train.py](src/complaint_router/train.py) читає `features.complaint_features` і створює два runs в experiment `complaint-router`: `keyword-rules` і `tfidf-logreg`. Кожен run має params (межі split, кількість рядків, hyperparameters), metrics і tags `data_version` (md5 з `data/raw.dvc`), `git_commit` і `feature_version`. З `--register` run `tfidf-logreg` стає новою версією моделі `complaint-router` з тими самими tags і alias `champion`.
 
-Зараз зареєстровано: `complaint-router` v1, alias `champion`, run `8f5b211f62e8459f88ec13c5ac02df96`, `data_version = 13b5062c6f921975f073ea479134acdb.dir`, `git_commit = 61fd0edad2967865eaf88e69b1cdb1f4850b0952`.
+Зараз зареєстровано: `complaint-router` v2, alias `champion`, run `392056fd997346efa428f147789b1940`, `data_version = 13b5062c6f921975f073ea479134acdb.dir`, `git_commit = 4835b5573fa6489f69af9e940cebcfc842fadab1`.
 
 Завантаження моделі з ноутбука: `mlflow.sklearn.load_model("models:/complaint-router@champion")`. Потрібна змінна `MLFLOW_ENABLE_PROXY_MULTIPART_DOWNLOAD=false` (є в `.env.example`), інакше client пробує качати напряму з `minio:9000`.
 
 Reproduce. Одна команда відтворює зареєстровану версію з її tags:
 
 ```bash
-make reproduce              # champion; або make reproduce VERSION=1
-# uv run --env-file .env python -m complaint_router.reproduce [--version 1]
+make reproduce              # champion; або make reproduce VERSION=2
+# uv run --env-file .env python -m complaint_router.reproduce [--version 2]
 ```
 
 [reproduce.py](src/complaint_router/reproduce.py) читає `git_commit` і `data_version` версії моделі, робить `git checkout` цього commit і `dvc pull data/raw.dvc`, перевіряє, що md5 збігається з tag, перебудовує `dwh` і `features` тими самими функціями pipeline, тренує і логує новий run з tag `reproduces`, а потім повертає робочу гілку. Working tree має бути без незакомічених змін.
@@ -143,7 +143,7 @@ Tolerance: `test_macro_f1` нового run має відрізнятися ві
 
 ```
 test_macro_f1: registered 0.742464, reproduced 0.742464, diff 0.000000
-OK: within the tolerance 0.005 (run e390f35fd5434474ae20d8e791c8b1fe)
+OK: within the tolerance 0.005 (run e02deaccb56f44b9899081d8a1e3e0d6)
 ```
 
 ## Maturity scorecard
@@ -156,7 +156,7 @@ OK: within the tolerance 0.005 (run e390f35fd5434474ae20d8e791c8b1fe)
 | Pipeline idempotent | Interval 2026-03 запущено двічі: 3000 і 3000 рядків, обидва числа в [ETL pipeline](#2-etl-pipeline) | Lab 2 |
 | Quality gate present | Batch з 30 % невідомих продуктів валить `quality_check`: [скріншот](docs/screenshots/quality-gate-failed.png) і команди в [ETL pipeline](#2-etl-pipeline) | Lab 2 |
 | Experiments tracked | Кожен run в experiment `complaint-router` на http://localhost:5000 має params, metrics і tags `data_version`, `git_commit` ([MLflow і reproduce](#5-mlflow-і-reproduce)) | Lab 2 |
-| Model registered with lineage | `complaint-router` v1, alias `champion`, tags `data_version` і `git_commit`; `make reproduce` відтворює її з різницею 0.000000 | Lab 2 |
+| Model registered with lineage | `complaint-router` v2, alias `champion`, tags `data_version` і `git_commit`; `make reproduce` відтворює її з різницею 0.000000 | Lab 2 |
 
 ## Repository layout
 
