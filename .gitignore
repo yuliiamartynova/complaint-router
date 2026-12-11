@@ -3,7 +3,9 @@ __pycache__/
 *.py[cod]
 .ruff_cache/
 .env
-data/
+data/sample/
+data/staging/
+data/bad/
 mlruns/
 *.parquet
 *.zip

@@ -12,7 +12,7 @@
 - Intake system. У курсі це клієнтський скрипт. Вона викликає `router-api` для кожної нової скарги і ставить тікет у повернуту чергу.
 - Triage analysts. Вони обробляють скарги з низьким confidence і виправляють неправильні черги.
 
-Як часто. Assumption: навантаження як у CFPB у 2026 році, близько 600 000 скарг на місяць (497 000–672 000 у січні–серпні 2026, пораховано в архіві). Це близько 20 000 на день, або в середньому 0.23 requests per second.
+Як часто: навантаження як у CFPB у 2026 році, близько 600 000 скарг на місяць (497 000–672 000 у січні–серпні 2026, пораховано в архіві). Це близько 20 000 на день, або в середньому 0.23 requests per second.
 
 Що відбувається, коли prediction хибний:
 - Неправильна черга з високим confidence: тікет потрапляє не до тієї команди, і його перепризначають вручну. Це найдорожча помилка, тому threshold підібрано так, щоб вона була рідкісною (розділ 3).
@@ -24,7 +24,7 @@
 | Layer | Metric | Target | Type |
 |---|---|---|---|
 | Business | Automation rate: частка скарг, маршрутизованих автоматично, за умови що серед них не більше 5 % помилок | ≥ 70 % (assumption: реальної служби, на якій можна виміряти, немає) | Optimizing: threshold обирається так, щоб максимізувати її при обмеженні 5 % |
-| Model | Macro-F1 за 9 чергами на test period | ≥ baseline + 0.15 (assumption, доки Lab 2 не виміряє baseline) | Satisficing: умова для promotion моделі |
+| Model | Macro-F1 за 9 чергами на test period | ≥ baseline + 0.15, тобто ≥ 0.627 (baseline `keyword-rules` у Lab 2 дав 0.477; зараз 0.743, див. 7.2) | Satisficing: умова для promotion моделі |
 | System | p95 latency `POST /route` | ≤ 300 ms (assumption: достатньо швидко для вебформи) | Satisficing |
 
 ## 4 Requirements and constraints
@@ -67,7 +67,7 @@ Out of scope: routing до issue чи sub-issue; prediction відповіді �
 
 Framing: multi-class text classification з reject option. Input — текст скарги, output — ймовірність для кожної з 9 черг. Якщо ймовірність top-1 черги вища за threshold, використовується вона; інакше скарга йде на manual triage.
 
-9 черг групують значення поля `Product` у CFPB (mapping буде в `configs/queues.yaml`, Lab 2):
+9 черг групують значення поля `Product` у CFPB (mapping у `configs/queues.yaml`):
 
 | Queue | CFPB products |
 |---|---|
@@ -91,9 +91,15 @@ Source: архів наративів CFPB Consumer Complaint Database на cons
 
 Використані поля: `Date received`, `Product` (label), `Consumer complaint narrative` (текст), `Complaint ID`. Не використовуються: `ZIP code` (privacy) і поля, невідомі в момент надходження скарги, наприклад `Issue`, `Company response to consumer` і `Timely response?` (data leakage).
 
-Arrival pattern. Архів відтворюється помісячно (replay): ingestion pipeline використовує змодельовану дату й завантажує календарний місяць, що щойно закінчився.
+Що реально використовується (Lab 2). Повний архів більший за 200 MB, тому в роботі sample: 13 zip-файлів архіву за 2025-01 … 2026-07, з кожного календарного місяця береться до 3 000 наративів. `src/complaint_router/sample.py` лишає рядки з наративом, прибирає точні дублікати тексту в межах місяця і бере випадкові 3 000 рядків з `random_state=42`. Результат: 19 файлів `data/raw/complaints_YYYY-MM.csv`, 57 000 рядків, 87 MB, усі 16 колонок архіву без змін.
 
-Labels and delay. Label — продукт, під яким подали скаргу. У реальному процесі правильна черга стає відомою лише після того, як команда обробила тікет. Assumption: label delay 15 днів після скарги, це вікно відповіді компанії в CFPB. Airflow task `label-feeder` видає кожен label через 15 днів після дати скарги.
+Batch grain: календарний місяць, один файл на місяць. DAG `monthly_pipeline` бере місяць з data interval запуску (`data_interval_start` … `data_interval_end`), а не з поточного часу.
+
+Data version identifier: md5 каталогу `data/raw` з `data/raw.dvc` (зараз `13b5062c6f921975f073ea479134acdb.dir`). DVC remote: bucket `dvc` у MinIO. Цей хеш записується як tag `data_version` на кожен run і на кожну версію моделі в MLflow.
+
+Arrival pattern. Архів відтворюється помісячно (replay): run за певний місяць завантажує саме цей місяць.
+
+Labels and delay. Label — продукт, під яким подали скаргу. У реальному процесі правильна черга стає відомою лише після того, як команда обробила тікет. Assumption: label delay 15 днів після скарги, це вікно відповіді компанії в CFPB. У Lab 2 label береться з архіву разом з рядком; `label-feeder`, який видає label через 15 днів, з'явиться в Lab 4 разом з monitoring. На training це не впливає: train period закінчується щонайменше за місяць до validation.
 
 Serving time vs training time:
 
@@ -108,23 +114,29 @@ Data checklist:
 | Item | Justification |
 |---|---|
 | Time axis | Кожен рядок має `Date received`. Місячні batches: 138 місяців містять наративи (2015-03 до 2026-07). Архів заморожений, тому «наступний місяць» береться з replay архіву зі змодельованим годинником; ціна цього — немає справді нових даних. В архіві вже є реальний drift: у січні 2026 частка кредитної звітності серед наративів упала з 58–81 % на місяць до приблизно 4 %, а кількість наративів на місяць — з 56–173 тис. до 10–22 тис. |
-| History for a held-out period | Близько 11 років наративів. Train: 2023-01 до 2025-12 (2 523 845 наративів). Validation: 2026-01 до 2026-03 (55 991). Test: 2026-04 до 2026-07 (65 402). |
+| History for a held-out period | В архіві близько 11 років наративів; у sample 19 місяців. Train: 2025-01 до 2025-12. Validation: 2026-01 до 2026-03. Test: 2026-04 до 2026-07. Кількість рядків після deduplication — у 7.2. |
 | Labels with a known delay | Label — продукт. Assumption: приходить через 15 днів після скарги. |
 | Text surface or corpus | Задача — text classification наративу. Для Lab 3 corpus — статті CFPB «Ask CFPB» і регуляції, що стоять за кожною чергою, з eCFR (Regulations V, F, E, Z, X, DD); усе це публічні тексти. |
 
 ### 5.3 Techniques
 
-Baseline: `keyword-rules`. 10–20 keywords на чергу («credit report», «collector», «escrow», ...); перемагає черга з найбільшою кількістю збігів, а якщо збігів немає, береться найчастіша черга. Training не потрібен, і модель має обійти baseline щонайменше на 0.15 macro-F1.
+Baseline: `keyword-rules`. 10–20 keywords на чергу («credit report», «collector», «escrow», ...); перемагає черга з найбільшою кількістю збігів, а якщо збігів немає, береться найчастіша черга. Keywords лежать у `configs/keywords.yaml`. Training не потрібен (з train береться лише найчастіша черга), і модель має обійти baseline щонайменше на 0.15 macro-F1.
 
 Candidate: `tfidf-logreg`. TF-IDF на unigrams і bigrams, далі logistic regression з `class_weight="balanced"` (class imbalance). Training на CPU займає хвилини, inference — мілісекунди, і модель дає probabilities для threshold.
 
 Features:
 
-| Feature | Training source | Serving source |
-|---|---|---|
-| `narrative_tfidf` | Наратив з архіву, після того як `clean_month` прибрав персональні дані | Наратив із request, очищений тією самою функцією всередині `router-api` |
+Feature table: `features.complaint_features` у PostgreSQL, один рядок на скаргу і `feature_version` (зараз `v1`). Її заповнює task `build_features`.
 
-Усі features беруться з тексту, а TF-IDF vectorizer зберігається разом з моделлю, тож training і serving використовують одне й те саме перетворення. Raw text приходить з різних місць (файл архіву проти API request); саме тут може виникнути training-serving skew.
+| Column | Роль | Training source | Serving source |
+|---|---|---|---|
+| `text` | Єдиний input моделі | `build_text(narrative)` над `dwh.complaints`, рахує pipeline | Request: `router-api` викликає ту саму `build_text` над `narrative` із request |
+| `queue` | Label | `Product` з архіву через `configs/queues.yaml` | Немає: це prediction; справжнє значення приходить пізніше через `POST /feedback` |
+| `complaint_id`, `batch_month`, `event_date`, `feature_version` | Ключі, не features | Pipeline | `complaint_id` із request; решта не потрібна |
+
+Windowed aggregates, lookups у warehouse і streams не використовуються: кожна feature рахується лише з тексту одного request.
+
+`build_text` (`src/complaint_router/cleaning.py`) прибирає e-mail і телефони, переводить текст у lower case і викидає маски CFPB (`XXXX`, `XX/XX/XXXX`). Маски викидаються саме через training-serving skew: в архіві вони є, а в живому request їх не буде. TF-IDF vectorizer зберігається разом з моделлю як один sklearn `Pipeline`, тож training і serving використовують одне перетворення. Залишковий ризик skew: живі тексти містять справжні імена й номери там, де в архіві було порожньо.
 
 Challengers. Наступні моделі пробуються лише як `challenger` через той самий процес порівняння (5.4); архітектура системи при цьому не змінюється, змінюється тільки модель усередині `router-api`.
 
@@ -138,11 +150,11 @@ Challengers. Наступні моделі пробуються лише як `c
 
 ### 5.4 Experimentation and validation
 
-Time-based split, а не random split. Скарги надходять у часі, і їхні формулювання змінюються; random split дав би моделі побачити майбутні дані. Train 2023-01 до 2025-12, validation 2026-01 до 2026-03, test 2026-04 до 2026-07. 41 % наративів з 2023 року — точні дублікати іншого наративу (1 093 632 з 2 645 239), тому дублікати видаляються до split; інакше той самий текст міг би опинитися і в train, і в test.
+Time-based split, а не random split. Скарги надходять у часі, і їхні формулювання змінюються; random split дав би моделі побачити майбутні дані. Train 2025-01 до 2025-12, validation 2026-01 до 2026-03, test 2026-04 до 2026-07 (межі в `params.yaml`). У повному архіві 41 % наративів з 2023 року — точні дублікати іншого наративу (1 093 632 з 2 645 239). Тому `train.py` сортує рядки за датою і лишає перше входження кожного `text` до split; інакше той самий текст міг би опинитися і в train, і в test.
 
-Class distribution між train і test різний: кредитна звітність — 75 % train і лише близько 4 % validation і test. Тому threshold обирається на validation period, а головна метрика — macro-F1, яка рахує всі черги однаково.
+Class distribution між train і test різний: кредитна звітність — близько 60 % train у sample (75 % у повному архіві) і лише близько 3 % validation і test. Тому threshold обирається на validation period, а головна метрика — macro-F1, яка рахує всі черги однаково.
 
-Offline metric: macro-F1 за 9 чергами; також automation rate при ≤ 5 % помилок на test period.
+Offline metric: macro-F1 за 9 чергами на test period. Threshold і automation rate рахуватимуться в Lab 4 разом з `router-api`. Обидві моделі (`keyword-rules` і `tfidf-logreg`) оцінюються на тих самих рядках; результати в 7.2.
 
 Model comparison: кожен retraining реєструє `challenger`. Його оцінюють разом з поточним `champion` на останньому місяці з labels. Challenger можна промотувати, якщо його macro-F1 нижчий за champion не більше ніж на 0.005, а automation rate не нижчий.
 
@@ -173,9 +185,11 @@ Source усіх трьох діаграм: [diagrams/complaint-router.drawio](di
 ![Data flow](diagrams/2-data-flow.png)
 
 Три обов'язкові позначки:
-- Version point: після ingestion. Кожен raw місячний файл версіонується в DVC.
-- Quality gate: після preprocessing. Перевіряє колонки, що кожен продукт має mapping на чергу, що кількість рядків у межах ±50 % від попереднього місяця і що місяць новіший за останній завантажений. Якщо перевірка не пройшла, pipeline зупиняється і дані не потрапляють у training.
-- Training path і serving path: feature store немає, тому шляхи розходяться після quality gate. Training читає clean data з MinIO; `router-api` отримує текст у request і очищає його тією самою функцією.
+- Version point: після ingestion. Каталог `data/raw` з місячними файлами версіонується в DVC, remote — bucket `dvc` у MinIO.
+- Quality gate: task `quality_check`, після `transform` і перед `load`. Падає, якщо в batch менше 500 рядків, якщо хоч один продукт не має mapping на чергу або якщо `transform` відкинув більше 5 % рядків. Schema (колонки, дати, унікальний `Complaint ID`) перевіряє task `validate`. Якщо перевірка не пройшла, run зупиняється і batch не потрапляє в `dwh.complaints`.
+- Training path і serving path: training читає `features.complaint_features`; `router-api` отримує текст у request і рахує з нього `text` тією самою функцією `build_text`. Feature store (Feast) немає.
+
+DAG `monthly_pipeline`: `extract → validate → transform → quality_check → load → build_features`. `load` і `build_features` спершу видаляють рядки свого `batch_month`, потім вставляють нові, в одній транзакції, тому повторний run того самого місяця не дублює рядки.
 
 #### Deployment, first draft
 
@@ -185,33 +199,37 @@ Source усіх трьох діаграм: [diagrams/complaint-router.drawio](di
 
 | Component | Local | AWS | GCP | Azure |
 |---|---|---|---|---|
-| `MinIO`: object storage, buckets `raw`, `clean`, `dvc` (DVC remote), `mlflow` (artifacts) | `pgsty/silo:RELEASE.2026-09-16T00-00-00Z` | Amazon S3 | Cloud Storage | Blob Storage |
+| `MinIO`: object storage, buckets `dvc` (DVC remote) і `mlflow` (artifacts) | `pgsty/silo:RELEASE.2026-09-16T00-00-00Z` | Amazon S3 | Cloud Storage | Blob Storage |
 | `DVC`: data versioning | DVC 3.67.1 з dvc-s3 3.3.0, remote на MinIO | S3 remote | GCS remote | Azure Blob remote |
-| `PostgreSQL`: databases `airflow` і `mlflow` (metadata), `router` (таблиці `prediction_log` і `labels`) | PostgreSQL 16 | Amazon RDS | Cloud SQL | Azure Database for PostgreSQL |
-| `Airflow`: DAG `monthly_pipeline` (`ingest_month` → `clean_month` → `quality_gate` → `train`) і щоденна задача `label-feeder` | Apache Airflow 3.3.1, LocalExecutor | Amazon MWAA | Cloud Composer | Azure Data Factory |
-| `MLflow`: experiment tracking і model registry; registered model `complaint-router`, aliases `challenger` і `champion` | MLflow 3.16.1 | SageMaker with MLflow | Vertex AI Experiments and Model Registry | Azure ML with MLflow |
+| `PostgreSQL`: databases `airflow` і `mlflow` (metadata), `router` (schemas `dwh` і `features`; з Lab 4 таблиці `prediction_log` і `labels`) | PostgreSQL 16 | Amazon RDS | Cloud SQL | Azure Database for PostgreSQL |
+| `Airflow`: DAG `monthly_pipeline` (`extract` → `validate` → `transform` → `quality_check` → `load` → `build_features`); з Lab 4 щоденна задача `label-feeder` | Apache Airflow 3.3.1, LocalExecutor, `airflow standalone` в одному контейнері | Amazon MWAA | Cloud Composer | Azure Data Factory |
+| `MLflow`: experiment tracking і model registry; registered model `complaint-router`, aliases `challenger` і `champion` | MLflow 3.16.1, backend store у PostgreSQL, artifacts у MinIO через proxy сервера | SageMaker with MLflow | Vertex AI Experiments and Model Registry | Azure ML with MLflow |
 | `router-api`: FastAPI service з моделлю `champion`; `/route`, `/feedback`, `/health`, `/metrics` | Docker container, на Minikube з Lab 4 | Amazon EKS | GKE | AKS |
 | Container registry для image `router-api:<git sha>` | Вбудований registry Minikube | Amazon ECR | Artifact Registry | Azure Container Registry |
 | Kubernetes cluster (Lab 4) | Minikube 1.33.1, Kubernetes 1.30.0, 4 GB | Amazon EKS | GKE | AKS |
 | `Evidently`: drift reports | Evidently | SageMaker Model Monitor | Vertex AI Model Monitoring | Azure ML model monitoring |
 | `Prometheus` і `Grafana`: service metrics, dashboards, alerts | Prometheus, Grafana | Amazon CloudWatch | Cloud Monitoring | Azure Monitor |
 
-Не використовується: feature store (Feast), бо всі features беруться з тексту скарги. Vector store і LLM service додаються в Lab 3.
+Не використовується: feature store (Feast), бо всі features беруться з тексту одного request; feature table — звичайна таблиця PostgreSQL. Vector store і LLM service додаються в Lab 3.
 
 Що де зберігається:
 
 | Storage | Що | Хто пише | Хто читає |
 |---|---|---|---|
-| MinIO `raw` | Місячні CSV з архіву CFPB без змін | `ingest_month` | `clean_month` |
-| MinIO `clean` | Parquet після `clean_month` і quality gate | `clean_month` | `train` |
-| MinIO `dvc` | DVC remote: версії raw-даних | `ingest_month` (`dvc push`) | `dvc pull` |
-| MinIO `mlflow` | Artifacts версії моделі: pipeline (TF-IDF vectorizer + logistic regression), threshold, evaluation report | MLflow (з `train`) | `router-api` |
+| `data/raw` (локально, під DVC) | Місячні CSV із sample архіву CFPB, усі колонки без змін | `sample.py` | task `extract` |
+| MinIO `dvc` | DVC remote: версії `data/raw` | `dvc push` | `dvc pull` |
+| `data/staging` (локально, не версіонується) | Проміжні CSV одного run: `extract.csv`, `clean.csv` | `extract`, `transform` | `validate`, `transform`, `quality_check`, `load` |
+| PostgreSQL `router.dwh.complaints` | Clean layer, один рядок на скаргу: `complaint_id`, `batch_month`, `date_received`, `product`, `queue`, `narrative` (без e-mail і телефонів) | `load` | `build_features` |
+| PostgreSQL `router.features.complaint_features` | Feature table (5.3) з `feature_version` | `build_features` | `train.py` |
+| MinIO `mlflow` | Artifacts версії моделі: sklearn pipeline (TF-IDF vectorizer + logistic regression) | MLflow (з `train.py`) | `router-api` |
 | PostgreSQL `airflow` | Metadata Airflow: DAG runs, task instances | Airflow | Airflow UI |
 | PostgreSQL `mlflow` | Runs, params, metrics, model versions, aliases, tags | MLflow | MLflow UI, `router-api` |
 | PostgreSQL `router.prediction_log` | `request_id`, `created_at`, `complaint_id`, `model_version`, `queue`, `confidence`, `route`, `latency_ms`, `text_hash`, `text_len` (без тексту наративу) | `router-api` | Evidently, Grafana |
 | PostgreSQL `router.labels` | `complaint_id`, `true_queue`, `source` (`label-feeder` \| `analyst`), `received_at` | `label-feeder`, `POST /feedback` | Evidently (macro-F1), `train` |
 
-Model lineage. `ingest_month` робить `dvc add` і отримує `data_version` (хеш raw-даних). `train` записує в MLflow для кожної версії `complaint-router` tags `data_version`, `git_commit`, `train_period`, `threshold` і `macro_f1`. Разом з `uv.lock` цього достатньо, щоб перебудувати будь-яку модель (Reproducibility, розділ 4).
+Clean layer переїхав з Parquet у MinIO (план Lab 1) у PostgreSQL: так idempotency перевіряється одним `SELECT count(*)`, а training читає одну таблицю.
+
+Model lineage. `data_version` — md5 з `data/raw.dvc`. Кожен run у MLflow і кожна версія `complaint-router` мають tags `data_version`, `git_commit` і `feature_version`. Разом з `uv.lock` цього достатньо, щоб перебудувати модель: `python -m complaint_router.reproduce` робить checkout commit і даних, перебудовує таблиці, тренує і порівнює macro-F1 (Reproducibility, розділ 4).
 
 ### 6.3 Performance
 
@@ -225,13 +243,17 @@ Model lineage. `ingest_month` робить `dvc add` і отримує `data_ver
 
 ### 6.4 Security
 
-- Secrets (паролі MinIO і PostgreSQL, API key, токен бота для alerts) лежать у локальному файлі `.env`, який git ігнорує; `.env.example` містить назви без значень. У Lab 4 вони стануть Kubernetes Secrets.
-- `POST /route` і `POST /feedback` вимагають API key. UI Airflow, MLflow і Grafana доступні лише на localhost.
+- Secrets (паролі MinIO і PostgreSQL, API key, токен бота для alerts) лежать у локальному файлі `.env`, який git ігнорує; `.env.example` містить назви без значень. `compose.yaml` читає їх з `.env`. У Lab 4 вони стануть Kubernetes Secrets.
+- DVC: у git лежить `.dvc/config` з URL remote і endpoint; ключі доступу DVC бере зі змінних `AWS_ACCESS_KEY_ID` і `AWS_SECRET_ACCESS_KEY` з `.env`.
+- MLflow client не має ключів MinIO: artifacts ідуть через tracking server (`--serve-artifacts`).
+- Усі порти в `compose.yaml` прив'язані до `127.0.0.1`. Airflow UI працює без логіну (`SIMPLE_AUTH_MANAGER_ALL_ADMINS`), MLflow UI теж; це прийнятно лише тому, що вони доступні тільки з localhost.
+- `POST /route` і `POST /feedback` вимагатимуть API key (Lab 4).
 
 ### 6.5 Data privacy
 
 - CFPB публікував наративи лише за згодою споживача й замінював імена та номери рахунків на `XXXX`. У даних усе ще є ZIP codes і можуть бути персональні деталі, які CFPB пропустив.
-- `ZIP code` відкидається, e-mail і телефони видаляються з тексту, а prediction log не зберігає текст наративу.
+- Raw-файли в `data/raw` і в DVC remote містять усі колонки архіву, зокрема `ZIP code`. Task `transform` лишає тільки `Complaint ID`, `Date received`, `Product` і наратив та видаляє з тексту e-mail і телефони (`scrub_pii`), тож у `dwh` і `features` їх уже немає. Prediction log не зберігатиме текст наративу.
+- У MLflow потрапляють лише params, metrics і модель; тексти скарг як artifacts не логуються. Vocabulary TF-IDF усередині моделі містить окремі слова й bigrams з наративів.
 - Дані зберігаються до 2027-02-28 (кінець курсу), після чого видаляються. Prediction logs зберігаються 90 днів.
 
 ### 6.6 Monitoring and alarms
@@ -271,8 +293,10 @@ Alerts надходять з Grafana до ML owner (мене) на e-mail або
 
 | Party | Direction | Contract |
 |---|---|---|
-| CFPB archive (data owner: Consumer Financial Protection Bureau) | in | Zip-файли CSV на consumerfinance.gov, без SLA, нових даних після 2026-08-14 немає. Файли завантажуються один раз і зберігаються в MinIO і DVC. Schema change ловить quality gate. |
-| `label-feeder` (label source) | in | Видає `{complaint_id, true_queue}` через 15 днів після дати скарги. |
+| CFPB archive (data owner: Consumer Financial Protection Bureau) | in | Zip-файли CSV на consumerfinance.gov, без SLA, нових даних після 2026-08-14 немає. Файли завантажуються один раз, sample зберігається в `data/raw` під DVC (remote у MinIO). Schema change ловить task `validate`, новий продукт без mapping — `quality_check`. |
+| `label-feeder` (label source) | in | Видає `{complaint_id, true_queue}` через 15 днів після дати скарги. Lab 4; у Lab 2 label приходить у тому самому файлі. |
+| `train.py` → MLflow | out | Tracking server на `http://localhost:5000`; кожен run має params, metrics і tags `data_version` та `git_commit`. |
+| MLflow registry → `router-api` | out | Lab 4 завантажує `models:/complaint-router@champion`. |
 | Intake system (consumer) | out | Request і response як у F1 і F2. Якщо відповіді немає довше за 1 с або сталася помилка, тікет іде на manual triage. |
 | Triage analysts | in і out | Отримують скарги з низьким confidence, надсилають overrides через `POST /feedback`. |
 
@@ -303,7 +327,20 @@ Alerts надходять з Grafana до ML owner (мене) на e-mail або
 
 ### 7.2 Experiment results
 
-Placeholder, заповнюється в Lab 2.
+З MLflow tracking server, experiment `complaint-router`. Обидва runs: `data_version = 13b5062c6f921975f073ea479134acdb.dir`, `git_commit = 61fd0edad2967865eaf88e69b1cdb1f4850b0952`, `feature_version = v1`.
+
+Дані: 57 000 рядків у feature table, 1 516 точних дублікатів тексту прибрано до split. Train 2025-01 … 2025-12: 34 688 рядків; validation 2026-01 … 2026-03: 8 903; test 2026-04 … 2026-07: 11 893.
+
+| Run | Run ID | Validation macro-F1 | Test macro-F1 | Test accuracy |
+|---|---|---|---|---|
+| `keyword-rules` | `02fa25a6e0d94b16bc5ac22e52632e08` | 0.471 | 0.477 | 0.442 |
+| `tfidf-logreg` | `8f5b211f62e8459f88ec13c5ac02df96` | 0.732 | 0.743 | 0.772 |
+
+`tfidf-logreg`: unigrams і bigrams, `min_df=3`, `max_features=100000`, `C=5.0`, `class_weight="balanced"`, seed 42. Модель обходить rule на 0.266 macro-F1 на test, тобто умова «baseline + 0.15» з розділу 3 виконана. Run `tfidf-logreg` зареєстрований як `complaint-router` v1 з alias `champion`.
+
+Reproduce: `python -m complaint_router.reproduce` дав run `e390f35fd5434474ae20d8e791c8b1fe` з test macro-F1 0.742464 проти зареєстрованих 0.742464 (tolerance 0.005).
+
+Не виміряно в Lab 2: automation rate (business metric з розділу 3) і p95 latency; обидва потребують `router-api` і threshold, це Lab 4.
 
 ### 7.3 Performance benchmarks
 
@@ -313,7 +350,7 @@ Placeholder, заповнюється в Lab 4.
 
 | Lab | What it adds |
 |---|---|
-| Lab 2 | Airflow завантажує кожен місяць у MinIO з DVC versions, quality gate відхиляє поганий batch, а `keyword-rules` і `tfidf-logreg` тренуються й реєструються в MLflow. |
+| Lab 2 | Raw sample версіонується в DVC, Airflow завантажує кожен місяць у PostgreSQL, quality gate відхиляє поганий batch, а `keyword-rules` і `tfidf-logreg` порівнюються й логуються в MLflow; `tfidf-logreg` зареєстрована як `champion`. |
 | Lab 3 | LLM-компонент, який знаходить потрібну статтю CFPB або регуляцію для скарги й пише коротку нотатку, з evaluation set. |
 | Lab 4 | `router-api` працює на Minikube; monitoring з 6.6 працює, і штучний drift викликає alert. |
 | Lab 5 | Агент використовує `POST /route` і компонент з Lab 3 як tools. |

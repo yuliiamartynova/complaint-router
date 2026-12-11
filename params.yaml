@@ -1,0 +1,12 @@
+feature_version: v1
+split:
+  train: ["2025-01", "2025-12"]
+  validation: ["2026-01", "2026-03"]
+  test: ["2026-04", "2026-07"]
+model:
+  ngram_max: 2
+  min_df: 3
+  max_features: 100000
+  C: 5.0
+  max_iter: 1000
+  seed: 42

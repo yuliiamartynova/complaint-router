@@ -1,0 +1,94 @@
+CREDIT_REPORTING:
+  - credit report
+  - credit bureau
+  - equifax
+  - experian
+  - transunion
+  - credit file
+  - inquiry
+  - inquiries
+  - fcra
+  - fair credit reporting
+  - identity theft
+  - credit score
+DEBT_COLLECTION:
+  - collector
+  - collection agency
+  - debt collection
+  - fdcpa
+  - validation of debt
+  - validate the debt
+  - collections
+  - cease and desist
+  - alleged debt
+BANKING:
+  - checking account
+  - savings account
+  - overdraft
+  - deposit
+  - debit card
+  - atm
+  - bank account
+  - branch
+  - teller
+CARDS:
+  - credit card
+  - prepaid card
+  - cardholder
+  - annual fee
+  - rewards
+  - credit limit
+  - card issuer
+  - balance transfer
+MORTGAGE:
+  - mortgage
+  - escrow
+  - foreclosure
+  - loan modification
+  - home loan
+  - refinance
+  - servicer
+  - property taxes
+  - heloc
+STUDENT_LOAN:
+  - student loan
+  - student loans
+  - forbearance
+  - navient
+  - nelnet
+  - mohela
+  - fafsa
+  - pslf
+  - department of education
+  - tuition
+VEHICLE_LOAN:
+  - vehicle
+  - car loan
+  - auto loan
+  - dealership
+  - repossession
+  - repossessed
+  - lease
+  - auto finance
+  - vin
+CONSUMER_LOAN:
+  - payday loan
+  - personal loan
+  - installment loan
+  - title loan
+  - cash advance
+  - debt settlement
+  - debt relief
+  - lender
+PAYMENTS:
+  - paypal
+  - venmo
+  - zelle
+  - cash app
+  - money transfer
+  - wire transfer
+  - western union
+  - moneygram
+  - bitcoin
+  - crypto
+  - coinbase
