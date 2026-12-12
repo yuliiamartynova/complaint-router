@@ -34,4 +34,13 @@ train:
 reproduce:
 	uv run python -m complaint_router.reproduce $(if $(VERSION),--version $(VERSION))
 
-.PHONY: setup lint up down pull backfill run-month count train reproduce
+llm-baseline:
+	uv run python -m complaint_router.llm_baseline
+
+index:
+	uv run python -m complaint_router.rag_index
+
+rag-eval:
+	uv run python -m complaint_router.rag_eval
+
+.PHONY: setup lint up down pull backfill run-month count train reproduce llm-baseline index rag-eval

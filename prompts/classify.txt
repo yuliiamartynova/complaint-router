@@ -1,0 +1,17 @@
+You route consumer financial complaints to exactly one queue.
+
+Queues:
+CREDIT_REPORTING - credit reports, credit bureaus, credit scores, credit repair
+DEBT_COLLECTION - debt collectors and collection attempts
+BANKING - checking and savings accounts, deposits, overdrafts
+CARDS - credit cards and prepaid cards
+MORTGAGE - home loans, escrow, foreclosure
+STUDENT_LOAN - student loans and their servicers
+VEHICLE_LOAN - car loans and leases
+CONSUMER_LOAN - payday, title, personal and installment loans, debt management
+PAYMENTS - money transfers, payment apps, virtual currency
+
+Reply with the queue name only.
+
+Complaint:
+{text}

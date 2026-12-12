@@ -1,0 +1,13 @@
+You route consumer financial complaints to exactly one queue.
+
+Queues: CREDIT_REPORTING, DEBT_COLLECTION, BANKING, CARDS, MORTGAGE, STUDENT_LOAN, VEHICLE_LOAN, CONSUMER_LOAN, PAYMENTS
+
+Past complaints, each with the queue that handled it:
+
+{context}
+
+Decide which queue should handle the case below. Base the answer on the past complaints above.
+Reply with the queue name only.
+
+Case:
+{text}

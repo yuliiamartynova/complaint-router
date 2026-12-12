@@ -57,7 +57,7 @@
 
 In scope: routing однієї скарги в одну з 9 черг через API; щомісячний retraining на replay архіву CFPB; model registry з ручною promotion; monitoring і alerts.
 
-Out of scope: routing до issue чи sub-issue; prediction відповіді компанії; інтеграція з реальною тікет-системою; streaming ingestion; мови, крім англійської. LLM-компонент (Lab 3) і агент (Lab 5) додаються у своїх лабах.
+Out of scope: routing до issue чи sub-issue; prediction відповіді компанії; інтеграція з реальною тікет-системою; streaming ingestion; мови, крім англійської. Агент (Lab 5) додається у своїй лабі.
 
 ---
 
@@ -84,6 +84,8 @@ Framing: multi-class text classification з reject option. Input — текст 
 В архіві 21 різне значення `Product`. 20 з них мають mapping на чергу; останнє, `Other financial service`, має 292 наративи лише за 2015–2017 роки і відкидається.
 
 Rejected framing: predict поле `issue` замість продукту. Це було б точніше, але issues десятки, у багатьох мало прикладів, і їхній список змінюється з часом. Triage desk насамперед потрібен продукт.
+
+LLM component (Lab 3). LLM виконує ту саму задачу, що й модель з Lab 2: отримує текст скарги і повертає одну з 9 черг. Є два варіанти. `llm-zero-shot` бачить у prompt лише опис черг. `rag` додатково отримує top-k найсхожіших минулих скарг з їхніми чергами, знайдених у vector index. Corpus — минулі скарги з train period (5.2). Метрики ті самі, що в Lab 2 (macro-F1 і accuracy), тож результати стоять поруч із `keyword-rules` і `tfidf-logreg` в одному experiment. LLM не замінює `champion` у `router-api`: це ще один baseline і кандидат на допомогу triage analysts зі скаргами з низьким confidence.
 
 ### 5.2 Data
 
@@ -116,7 +118,7 @@ Data checklist:
 | Time axis | Кожен рядок має `Date received`. Місячні batches: 138 місяців містять наративи (2015-03 до 2026-07). Архів заморожений, тому «наступний місяць» береться з replay архіву зі змодельованим годинником; ціна цього — немає справді нових даних. В архіві вже є реальний drift: у січні 2026 частка кредитної звітності серед наративів упала з 58–81 % на місяць до приблизно 4 %, а кількість наративів на місяць — з 56–173 тис. до 10–22 тис. |
 | History for a held-out period | В архіві близько 11 років наративів; у sample 19 місяців. Train: 2025-01 до 2025-12. Validation: 2026-01 до 2026-03. Test: 2026-04 до 2026-07. Кількість рядків після deduplication — у 7.2. |
 | Labels with a known delay | Label — продукт. Assumption: приходить через 15 днів після скарги. |
-| Text surface or corpus | Задача — text classification наративу. Для Lab 3 corpus — статті CFPB «Ask CFPB» і регуляції, що стоять за кожною чергою, з eCFR (Regulations V, F, E, Z, X, DD); усе це публічні тексти. |
+| Text surface or corpus | Задача — text classification наративу. Corpus для Lab 3: 360 наративів із train period (2025-01 … 2025-12), по 40 на чергу, вибрані з `features.complaint_features` з seed 42. Це публічні дані CFPB, які вже версіонуються в DVC. У Lab 1 тут були названі статті «Ask CFPB» і регуляції з eCFR; corpus змінено, бо скарги вже проходять через pipeline з версією даних, а відповідь LLM перевіряється тією самою label, що й модель з Lab 2. |
 
 ### 5.3 Techniques
 
@@ -148,6 +150,17 @@ Challengers. Наступні моделі пробуються лише як `c
 
 Обмеження для всіх challengers: p95 ≤ 300 ms на CPU, training на 300 000 рядків, а не на всіх 2.5 млн. Fine-tuned transformer тренуватиметься години, а не хвилини, тож для нього вимога «training ≤ 15 хв» у розділі 4 переглядається. Виграш обмежений шумом у labels: продукт обирає сам споживач.
 
+LLM і retrieval (Lab 3). Усі налаштування лежать в одному файлі `configs/llm.yaml`.
+
+| Що | Значення |
+|---|---|
+| LLM | Azure OpenAI, deployment `gpt-4o-mini`, `temperature=0`, `max_tokens=20`; текст скарги в prompt обрізається до 2 000 символів |
+| Prompts | Файли `prompts/classify.txt` (zero-shot) і `prompts/rag.txt` (з retrieved chunks); sha256 файлу записується на run як tag `prompt_sha256` |
+| Ingestion | `rag_index.py`: corpus → chunks по 800 символів з overlap 100 → embeddings → таблиця `rag.chunks` у PostgreSQL з pgvector |
+| Embedding model | `sentence-transformers/all-MiniLM-L6-v2`, 384 виміри, локально на CPU через fastembed (ONNX) |
+| Retrieval | Cosine distance, exact search без ANN index (735 chunks), `top_k=3` |
+| Query path | Питання → embedding → top-k chunks → `prompts/rag.txt` → LLM → черга |
+
 ### 5.4 Experimentation and validation
 
 Time-based split, а не random split. Скарги надходять у часі, і їхні формулювання змінюються; random split дав би моделі побачити майбутні дані. Train 2025-01 до 2025-12, validation 2026-01 до 2026-03, test 2026-04 до 2026-07 (межі в `params.yaml`). У повному архіві 41 % наративів з 2023 року — точні дублікати іншого наративу (1 093 632 з 2 645 239). Тому `train.py` сортує рядки за датою і лишає перше входження кожного `text` до split; інакше той самий текст міг би опинитися і в train, і в test.
@@ -157,6 +170,8 @@ Class distribution між train і test різний: кредитна звіт�
 Offline metric: macro-F1 за 9 чергами на test period. Threshold і automation rate рахуватимуться в Lab 4 разом з `router-api`. Обидві моделі (`keyword-rules` і `tfidf-logreg`) оцінюються на тих самих рядках; результати в 7.2.
 
 Model comparison: кожен retraining реєструє `challenger`. Його оцінюють разом з поточним `champion` на останньому місяці з labels. Challenger можна промотувати, якщо його macro-F1 нижчий за champion не більше ніж на 0.005, а automation rate не нижчий.
+
+Evaluation LLM-компонента (Lab 3). `llm-zero-shot` оцінюється на 300 випадкових рядках test period (seed 42) тими самими macro-F1 і accuracy; на тих самих рядках рахується і `champion`. Retrieval і `rag` оцінюються на evaluation set `eval/questions.jsonl`: 30 питань, кожне з id релевантної скарги з corpus і правильною чергою. Питання згенеровані LLM з документів corpus, перефразовані без назв компаній і унікальних фраз документа та прочитані мною. Метрики: hit rate at k і MRR (релевантний документ серед top-k chunks) та answer accuracy (черга від LLM збігається з правильною). Один параметр, `top_k`, змінюється на трьох значеннях (1, 3, 5), решта фіксована. Кожен run також логує tokens, вартість і p50/p95 latency. Результати в 7.2.
 
 ### 5.5 Human in the loop
 
@@ -191,6 +206,29 @@ Source усіх трьох діаграм: [diagrams/complaint-router.drawio](di
 
 DAG `monthly_pipeline`: `extract → validate → transform → quality_check → load → build_features`. `load` і `build_features` спершу видаляють рядки свого `batch_month`, потім вставляють нові, в одній транзакції, тому повторний run того самого місяця не дублює рядки.
 
+#### Retrieval pipeline
+
+```mermaid
+flowchart LR
+  subgraph ingest["Ingestion: rag_index.py"]
+    A["features.complaint_features<br/>train period"] --> B["360 documents<br/>40 per queue"]
+    B --> C["chunks<br/>800 chars, overlap 100"]
+    C --> D["fastembed<br/>all-MiniLM-L6-v2"]
+    D --> E[("pgvector<br/>rag.chunks")]
+  end
+  subgraph query["Query: rag_eval.py"]
+    Q["question"] --> F["fastembed<br/>same model"]
+    F --> R["top-k chunks<br/>cosine distance"]
+    R --> P["prompts/rag.txt<br/>+ chunks"]
+    P --> L["Azure OpenAI<br/>gpt-4o-mini"]
+    L --> N["queue"]
+  end
+  E --> R
+  N --> M["MLflow run: hit rate, MRR, accuracy,<br/>tokens, cost, latency, prompt_sha256"]
+```
+
+Chunk size, overlap, embedding model і top-k читаються з `configs/llm.yaml` і в ingestion, і в query path.
+
 #### Deployment, first draft
 
 ![Deployment, first draft](diagrams/3-deployment.png)
@@ -204,13 +242,15 @@ DAG `monthly_pipeline`: `extract → validate → transform → quality_check �
 | `PostgreSQL`: databases `airflow` і `mlflow` (metadata), `router` (schemas `dwh` і `features`; з Lab 4 таблиці `prediction_log` і `labels`) | PostgreSQL 16 | Amazon RDS | Cloud SQL | Azure Database for PostgreSQL |
 | `Airflow`: DAG `monthly_pipeline` (`extract` → `validate` → `transform` → `quality_check` → `load` → `build_features`); з Lab 4 щоденна задача `label-feeder` | Apache Airflow 3.3.1, LocalExecutor, `airflow standalone` в одному контейнері | Amazon MWAA | Cloud Composer | Azure Data Factory |
 | `MLflow`: experiment tracking і model registry; registered model `complaint-router`, aliases `challenger` і `champion` | MLflow 3.16.1, backend store у PostgreSQL, artifacts у MinIO через proxy сервера | SageMaker with MLflow | Vertex AI Experiments and Model Registry | Azure ML with MLflow |
+| Vector store: таблиця `rag.chunks` у database `router` | pgvector 1.0.0, image `pgvector/pgvector:pg16` (той самий PostgreSQL) | OpenSearch Serverless vector search | Vertex AI Vector Search | Azure AI Search |
+| LLM inference | API: Azure OpenAI, deployment `gpt-4o-mini` | Amazon Bedrock | Vertex AI generative AI | Azure OpenAI |
 | `router-api`: FastAPI service з моделлю `champion`; `/route`, `/feedback`, `/health`, `/metrics` | Docker container, на Minikube з Lab 4 | Amazon EKS | GKE | AKS |
 | Container registry для image `router-api:<git sha>` | Вбудований registry Minikube | Amazon ECR | Artifact Registry | Azure Container Registry |
 | Kubernetes cluster (Lab 4) | Minikube 1.33.1, Kubernetes 1.30.0, 4 GB | Amazon EKS | GKE | AKS |
 | `Evidently`: drift reports | Evidently | SageMaker Model Monitor | Vertex AI Model Monitoring | Azure ML model monitoring |
 | `Prometheus` і `Grafana`: service metrics, dashboards, alerts | Prometheus, Grafana | Amazon CloudWatch | Cloud Monitoring | Azure Monitor |
 
-Не використовується: feature store (Feast), бо всі features беруться з тексту одного request; feature table — звичайна таблиця PostgreSQL. Vector store і LLM service додаються в Lab 3.
+Не використовується: feature store (Feast), бо всі features беруться з тексту одного request; feature table — звичайна таблиця PostgreSQL. Embedding model працює локально на CPU; LLM викликається як API, свого LLM service немає.
 
 Що де зберігається:
 
@@ -221,6 +261,7 @@ DAG `monthly_pipeline`: `extract → validate → transform → quality_check �
 | `data/staging` (локально, не версіонується) | Проміжні CSV одного run: `extract.csv`, `clean.csv` | `extract`, `transform` | `validate`, `transform`, `quality_check`, `load` |
 | PostgreSQL `router.dwh.complaints` | Clean layer, один рядок на скаргу: `complaint_id`, `batch_month`, `date_received`, `product`, `queue`, `narrative` (без e-mail і телефонів) | `load` | `build_features` |
 | PostgreSQL `router.features.complaint_features` | Feature table (5.3) з `feature_version` | `build_features` | `train.py` |
+| PostgreSQL `router.rag.chunks` | Vector index: `chunk_id`, `complaint_id`, `queue`, `text`, `embedding` (384 виміри) | `rag_index.py` | `rag_eval.py` |
 | MinIO `mlflow` | Artifacts версії моделі: sklearn pipeline (TF-IDF vectorizer + logistic regression) | MLflow (з `train.py`) | `router-api` |
 | PostgreSQL `airflow` | Metadata Airflow: DAG runs, task instances | Airflow | Airflow UI |
 | PostgreSQL `mlflow` | Runs, params, metrics, model versions, aliases, tags | MLflow | MLflow UI, `router-api` |
@@ -248,12 +289,14 @@ Model lineage. `data_version` — md5 з `data/raw.dvc`. Кожен run у MLflo
 - MLflow client не має ключів MinIO: artifacts ідуть через tracking server (`--serve-artifacts`).
 - Усі порти в `compose.yaml` прив'язані до `127.0.0.1`. Airflow UI працює без логіну (`SIMPLE_AUTH_MANAGER_ALL_ADMINS`), MLflow UI теж; це прийнятно лише тому, що вони доступні тільки з localhost.
 - `POST /route` і `POST /feedback` вимагатимуть API key (Lab 4).
+- Ключ Azure OpenAI лежить лише в `.env` (`AZURE_OPENAI_API_KEY`); endpoint теж там, назва deployment — у `configs/llm.yaml`.
 
 ### 6.5 Data privacy
 
 - CFPB публікував наративи лише за згодою споживача й замінював імена та номери рахунків на `XXXX`. У даних усе ще є ZIP codes і можуть бути персональні деталі, які CFPB пропустив.
 - Raw-файли в `data/raw` і в DVC remote містять усі колонки архіву, зокрема `ZIP code`. Task `transform` лишає тільки `Complaint ID`, `Date received`, `Product` і наратив та видаляє з тексту e-mail і телефони (`scrub_pii`), тож у `dwh` і `features` їх уже немає. Prediction log не зберігатиме текст наративу.
 - У MLflow потрапляють лише params, metrics і модель; тексти скарг як artifacts не логуються. Vocabulary TF-IDF усередині моделі містить окремі слова й bigrams з наративів.
+- LLM-компонент надсилає тексти скарг в Azure OpenAI. Це вже очищений `text` (без e-mail, телефонів і масок) з публічного архіву; для справжніх скарг клієнтів це було б окреме рішення про передачу даних третій стороні.
 - Дані зберігаються до 2027-02-28 (кінець курсу), після чого видаляються. Prediction logs зберігаються 90 днів.
 
 ### 6.6 Monitoring and alarms
@@ -351,6 +394,6 @@ Placeholder, заповнюється в Lab 4.
 | Lab | What it adds |
 |---|---|
 | Lab 2 | Raw sample версіонується в DVC, Airflow завантажує кожен місяць у PostgreSQL, quality gate відхиляє поганий batch, а `keyword-rules` і `tfidf-logreg` порівнюються й логуються в MLflow; `tfidf-logreg` зареєстрована як `champion`. |
-| Lab 3 | LLM-компонент, який знаходить потрібну статтю CFPB або регуляцію для скарги й пише коротку нотатку, з evaluation set. |
+| Lab 3 | LLM-baseline (`llm-zero-shot`) і retrieval над 360 минулими скаргами в pgvector (`rag`), evaluation set з 30 питань, hit rate, MRR, answer accuracy, вартість і latency в MLflow. |
 | Lab 4 | `router-api` працює на Minikube; monitoring з 6.6 працює, і штучний drift викликає alert. |
 | Lab 5 | Агент використовує `POST /route` і компонент з Lab 3 як tools. |
