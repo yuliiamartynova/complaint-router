@@ -282,6 +282,10 @@ Model lineage. `data_version` — md5 з `data/raw.dvc`. Кожен run у MLflo
 | Throughput | 10 requests per second з однією replica. |
 | Retraining | ≤ 15 хв на CPU, не більше 300 000 training rows (sample з 2.5 млн). |
 
+LLM (Lab 3), виміряно з ноутбука через API: `llm-zero-shot` p50 406 ms і p95 889 ms на 300 викликах; `rag` з `top_k=3` p50 392 ms і p95 721 ms на 30 викликах (лише виклик LLM, без embedding і пошуку). Це не вкладається в budget p95 ≤ 300 ms для `POST /route`, тому LLM лишається поза online path.
+
+Inference: API, а не локальна модель. Локальний vLLM потребує Linux з NVIDIA GPU; на цьому ноутбуці (Windows, GTX 1650 Ti з 4 GB) лишається CPU, де мала модель на 0.5–1.5 млрд параметрів відповідає секундами і займає близько 7 GB пам'яті. API дає сильнішу модель без GPU і коштує центи за весь evaluation (6.7); ціна цього — тексти скарг ідуть до третьої сторони (6.5), latency залежить від мережі, а відповіді не цілком детерміновані.
+
 ### 6.4 Security
 
 - Secrets (паролі MinIO і PostgreSQL, API key, токен бота для alerts) лежать у локальному файлі `.env`, який git ігнорує; `.env.example` містить назви без значень. `compose.yaml` читає їх з `.env`. У Lab 4 вони стануть Kubernetes Secrets.
@@ -332,6 +336,15 @@ Alerts надходять з Grafana до ML owner (мене) на e-mail або
 
 83 % вартості — два managed services, що працюють постійно: MWAA і MLflow. Якщо запускати Airflow і MLflow самостійно на EKS nodes, вартість упала б приблизно до $200 на місяць.
 
+LLM (Lab 3), виміряно з runs у MLflow, ціна `gpt-4o-mini` $0.15 за 1M input і $0.60 за 1M output tokens:
+
+| Run | Tokens на request (in / out) | USD на request | USD на місяць при 600 000 скарг |
+|---|---|---|---|
+| `llm-zero-shot` | 376 / 3 | 0.000058 | близько 35 |
+| `rag`, `top_k=3` | 548 / 4 | 0.000084 | близько 50 |
+
+Увесь evaluation цієї лаби (390 викликів) коштував $0.025. Embedding model і pgvector працюють локально на CPU і нічого не коштують. Локальний inference не коштував би грошей за виклик, але потребував би GPU-машини, якої немає (6.3).
+
 ### 6.8 Integration points
 
 | Party | Direction | Contract |
@@ -362,7 +375,8 @@ Alerts надходять з Grafana до ML owner (мене) на e-mail або
 
 | Alternative | Pros | Cons | Decision |
 |---|---|---|---|
-| LLM zero-shot classification за описами черг | Training не потрібен, розуміє нові формулювання | Секунди на request, плата за кожен виклик, результати не reproducible | Rejected: не вкладається в latency budget 300 ms. |
+| LLM zero-shot classification за описами черг | Training не потрібен, розуміє нові формулювання | Виміряно в Lab 3: macro-F1 0.647 проти 0.730 у `champion` на тих самих рядках, p95 889 ms, плата за кожен виклик, відповіді не цілком детерміновані | Rejected як основна модель: нижча якість і не вкладається в latency budget 300 ms. Лишається baseline. |
+| Локальний LLM inference (vLLM або Unsloth) замість API | Тексти не залишають машину, немає плати за виклик | Потрібен Linux з NVIDIA GPU; на CPU лише мала модель, секунди на відповідь, близько 7 GB пам'яті | Rejected: API Azure OpenAI (6.3, 6.7). |
 | Fine-tuned transformer (DeBERTa-v3-base, ModernBERT-base) як основна модель з самого початку | Зазвичай найвища якість для text classification, краще розуміє контекст | Потрібен GPU для training (8 GB VRAM), години training, повільніший inference на CPU, складніше відтворити | Deferred: challenger після `tfidf-logreg` (5.3). |
 | Random train/test split | Простіше | Модель бачить майбутні дані; якість завищується | Rejected: time-based split (5.4). |
 | Streaming з Kafka і Spark | Відповідає потоку в реальному часі | Дані приходять місячними файлами; два важкі сервіси на ноутбуці | Rejected: місячні batches з Airflow. |
@@ -384,6 +398,20 @@ Alerts надходять з Grafana до ML owner (мене) на e-mail або
 Reproduce: `python -m complaint_router.reproduce` дав run `e02deaccb56f44b9899081d8a1e3e0d6` з test macro-F1 0.742464 проти зареєстрованих 0.742464 (tolerance 0.005).
 
 Не виміряно в Lab 2: automation rate (business metric з розділу 3) і p95 latency; обидва потребують `router-api` і threshold, це Lab 4.
+
+Lab 3. Усі чотири runs: `data_version = 13b5062c6f921975f073ea479134acdb.dir`, `git_commit = 67f76e7fc24cdfe465876b17712185da30b3084c`, deployment `gpt-4o-mini`, `temperature=0`.
+
+`llm-zero-shot`, run `d88c899ea3b3403886d61bf5deb168b5`, `prompt_sha256 = fe928d1d0b19…`, 300 випадкових рядків test period: macro-F1 0.647, accuracy 0.627. `champion` на тих самих рядках: macro-F1 0.730. Три прогони того самого коду дали 0.635, 0.657 і 0.647.
+
+Retrieval і `rag`, `prompt_sha256 = 4e8b7fe215f2…`, 30 питань з `eval/questions.jsonl`, corpus 360 документів / 735 chunks, chunk size 800, overlap 100, `all-MiniLM-L6-v2`. Змінюється лише `top_k`:
+
+| `top_k` | Run ID | Hit rate | MRR | Answer accuracy | Tokens in на request | p50, ms | p95, ms |
+|---|---|---|---|---|---|---|---|
+| 1 | `f3076aaf67374979bd819a6dcaf12952` | 0.533 | 0.533 | 0.833 | 273 | 434 | 893 |
+| 3 | `a905ad73915f46458798846a5cf62ba5` | 0.800 | 0.656 | 0.967 | 548 | 392 | 721 |
+| 5 | `5ed63bb95756465fb6e1fe37e773626c` | 0.867 | 0.671 | 0.967 | 819 | 428 | 761 |
+
+Обрано `top_k=3`: далі answer accuracy не росте, а prompt довшає. Answer accuracy вища за hit rate, бо chunks у prompt підписані чергами, і сусідні скарги з тієї самої черги теж дають правильну відповідь. Не виміряно: `rag` на рядках test period (лише на evaluation set), інші chunk size та embedding models.
 
 ### 7.3 Performance benchmarks
 
